@@ -195,6 +195,10 @@ class OpenAILLM extends BaseLLM<OpenAIConfig> {
   }
 
   async generateObject<T>(input: GenerateObjectInput): Promise<T> {
+    const responseFormat = zodResponseFormat(input.schema, 'object');
+    // Some OpenAI-compatible providers reject the optional dialect marker.
+    delete responseFormat.json_schema.schema?.$schema;
+
     const response = await this.openAIClient.chat.completions.parse({
       messages: this.convertToOpenAIMessages(input.messages),
       model: this.config.model,
@@ -209,7 +213,7 @@ class OpenAILLM extends BaseLLM<OpenAIConfig> {
         this.config.options?.frequencyPenalty,
       presence_penalty:
         input.options?.presencePenalty ?? this.config.options?.presencePenalty,
-      response_format: zodResponseFormat(input.schema, 'object'),
+      response_format: responseFormat,
     });
 
     if (response.choices && response.choices.length > 0) {
