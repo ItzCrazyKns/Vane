@@ -48,7 +48,8 @@ export const splitText = (
       try {
         const tokens = enc.encode(oversized);
 
-        for (let i = 0; i < tokens.length; i += limit) {
+        const stride = Math.max(1, limit - Math.min(overlapTokens, limit - 1));
+        for (let i = 0; i < tokens.length; i += stride) {
           result.push(enc.decode(tokens.slice(i, i + limit)));
         }
       } catch {
