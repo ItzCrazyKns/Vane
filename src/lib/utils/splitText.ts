@@ -40,23 +40,37 @@ export const splitText = (
 
       currentTokenCount += segmentTokenCounts[chunkEnd];
       chunkEnd++;
-    }
-    if (chunkEnd === chunkStart) {
+    }    if (chunkEnd === chunkStart) {
       const limit = Math.max(1, maxTokens);
       const oversized = segments[chunkStart];
 
       try {
         const tokens = enc.encode(oversized);
+        const whole = enc.decode(tokens);
+        const isCharBoundary = (end: number) =>
+          end === tokens.length ||
+          whole.startsWith(enc.decode(tokens.slice(0, end)));
 
-        const stride = Math.max(1, limit - Math.min(overlapTokens, limit - 1));
-        for (let i = 0; i < tokens.length; i += stride) {
-          result.push(enc.decode(tokens.slice(i, i + limit)));
+        let start = 0;
+
+        while (start < tokens.length) {
+          let end = Math.min(start + limit, tokens.length);
+          while (end > start + 1 && !isCharBoundary(end)) {
+            end--;
+          }
+          while (end < tokens.length && !isCharBoundary(end)) {
+            end++;
+          }
+          result.push(enc.decode(tokens.slice(start, end)));
+          start = end;
         }
       } catch {
+        
+        const chars = Array.from(oversized);
         const charLimit = limit * 4;
 
-        for (let i = 0; i < oversized.length; i += charLimit) {
-          result.push(oversized.slice(i, i + charLimit));
+        for (let i = 0; i < chars.length; i += charLimit) {
+          result.push(chars.slice(i, i + charLimit).join(''));
         }
       }
 
