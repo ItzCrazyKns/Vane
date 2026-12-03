@@ -47,20 +47,29 @@ export const splitText = (
 
       try {
         const tokens = enc.encode(oversized);
-        const whole = enc.decode(tokens);
+        const leadingBom = oversized.charCodeAt(0) === 0xfeff ? '\uFEFF' : '';
+        const whole = leadingBom + enc.decode(tokens);
         let start = 0;
         let at = 0; 
+        const decodePiece = (from: number, to: number): string => {
+          const piece = enc.decode(tokens.slice(from, to));
+          let boms = 0;
+          while (piece.charCodeAt(boms) === 0xfeff) boms++;
+          return whole.charCodeAt(at + boms) === 0xfeff
+            ? '\uFEFF' + piece
+            : piece;
+        };
 
         while (start < tokens.length) {
           let end = Math.min(start + limit, tokens.length);
-          let piece = enc.decode(tokens.slice(start, end));
+          let piece = decodePiece(start, end);
           while (end > start + 1 && !whole.startsWith(piece, at)) {
             end--;
-            piece = enc.decode(tokens.slice(start, end));
+            piece = decodePiece(start, end);
           }
           while (end < tokens.length && !whole.startsWith(piece, at)) {
             end++;
-            piece = enc.decode(tokens.slice(start, end));
+            piece = decodePiece(start, end);
           }
 
           result.push(piece);
@@ -78,7 +87,7 @@ export const splitText = (
 
       chunkStart++;
       continue;
-      }
+        }
     let overlapBeforeStart = Math.max(0, chunkStart - 1);
     let overlapBeforeTokenCount = 0;
 
