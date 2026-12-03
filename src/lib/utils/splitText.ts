@@ -40,7 +40,7 @@ export const splitText = (
 
       currentTokenCount += segmentTokenCounts[chunkEnd];
       chunkEnd++;
-    }       
+    }
     if (chunkEnd === chunkStart) {
       const limit = Math.max(1, maxTokens);
       const oversized = segments[chunkStart];
