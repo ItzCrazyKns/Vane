@@ -87,7 +87,7 @@ export const splitText = (
 
       chunkStart++;
       continue;
-        }
+    }
     let overlapBeforeStart = Math.max(0, chunkStart - 1);
     let overlapBeforeTokenCount = 0;
 
