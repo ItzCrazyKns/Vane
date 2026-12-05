@@ -118,7 +118,7 @@ const checkConfig = async (
 
     if (!chatModelProvider) {
       throw new Error(
-        'No chat models found, pleae configure them in the settings page.',
+        'No chat models found, please configure them in the settings page.',
       );
     }
 
@@ -135,7 +135,7 @@ const checkConfig = async (
 
     if (!embeddingModelProvider) {
       throw new Error(
-        'No embedding models found, pleae configure them in the settings page.',
+        'No embedding models found, please configure them in the settings page.',
       );
     }
 
