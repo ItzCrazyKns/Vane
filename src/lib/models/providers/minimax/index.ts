@@ -43,6 +43,10 @@ const defaultChatModels: Model[] = [
     key: 'MiniMax-M3.1-Flash',
   },
   {
+    name: 'MiniMax-M4 (1M context)',
+    key: 'MiniMax-M4',
+  },
+  {
     name: 'MiniMax-M3 (1M context)',
     key: 'MiniMax-M3',
   },
