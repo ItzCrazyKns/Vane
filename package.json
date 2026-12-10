@@ -8,9 +8,11 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "next lint",
-    "format:write": "prettier . --write"
+    "format:write": "prettier . --write",
+    "test": "esbuild tests/minimax-tool-turns.test.mjs --bundle --platform=node --target=node20 \"--external:./node_modules/*\" --outfile=.next/tests/minimax.cjs && node --test .next/tests/minimax.cjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.111.0",
     "@google/genai": "^1.34.0",
     "@headlessui/react": "^2.2.0",
     "@headlessui/tailwindcss": "^0.2.2",
@@ -67,6 +69,7 @@
     "@types/turndown": "^5.0.6",
     "autoprefixer": "^10.0.1",
     "drizzle-kit": "^0.18.1",
+    "esbuild": "^0.15.18",
     "eslint": "^8",
     "eslint-config-next": "^16.2.2",
     "postcss": "^8",
