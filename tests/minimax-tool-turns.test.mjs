@@ -178,3 +178,19 @@ test('connection fields render region options and preserve the saved selection',
     /value="https:\/\/api\.minimaxi\.com\/anthropic" selected=""/,
   );
 });
+
+test('API key fields mask credentials and regular text stays visible', () => {
+  for (const [fieldType, inputType] of [
+    ['password', 'password'],
+    ['string', 'text'],
+  ]) {
+    const html = renderToStaticMarkup(
+      createElement(ProviderConnectionField, {
+        field: { type: fieldType, key: 'value', name: 'Value' },
+        value: 'fixture',
+        onChange() {},
+      }),
+    );
+    assert.match(html, new RegExp('type="' + inputType + '"'));
+  }
+});
