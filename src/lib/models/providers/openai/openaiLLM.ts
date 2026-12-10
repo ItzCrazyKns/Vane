@@ -69,6 +69,13 @@ class OpenAILLM extends BaseLLM<OpenAIConfig> {
     });
   }
 
+  protected responseInfo(
+    finishReason: string | null,
+    _part: object,
+  ): Record<string, unknown> {
+    return { finishReason };
+  }
+
   async generateText(input: GenerateTextInput): Promise<GenerateTextOutput> {
     const openaiTools: ChatCompletionTool[] = [];
 
@@ -115,9 +122,10 @@ class OpenAILLM extends BaseLLM<OpenAIConfig> {
               }
             })
             .filter((tc) => tc !== undefined) || [],
-        additionalInfo: {
-          finishReason: response.choices[0].finish_reason,
-        },
+        additionalInfo: this.responseInfo(
+          response.choices[0].finish_reason,
+          response.choices[0].message,
+        ),
       };
     }
 
@@ -186,9 +194,10 @@ class OpenAILLM extends BaseLLM<OpenAIConfig> {
               }
             }) || [],
           done: chunk.choices[0].finish_reason !== null,
-          additionalInfo: {
-            finishReason: chunk.choices[0].finish_reason,
-          },
+          additionalInfo: this.responseInfo(
+            chunk.choices[0].finish_reason,
+            chunk.choices[0].delta,
+          ),
         };
       }
     }

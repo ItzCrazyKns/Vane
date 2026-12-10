@@ -1,3 +1,4 @@
+import ToolCallHistory from './toolCallHistory';
 import Anthropic from '@anthropic-ai/sdk';
 import type {
   ContentBlock,
@@ -49,7 +50,7 @@ const toArguments = (value: unknown): Record<string, any> => {
 
 class MiniMaxAnthropicLLM extends BaseLLM<MiniMaxAnthropicConfig> {
   private anthropicClient: Anthropic;
-  private preservedContent = new Map<string, ContentBlockParam[]>();
+  private preservedContent = new ToolCallHistory<ContentBlockParam[]>();
 
   constructor(protected config: MiniMaxAnthropicConfig) {
     super(config);
@@ -98,9 +99,7 @@ class MiniMaxAnthropicLLM extends BaseLLM<MiniMaxAnthropicConfig> {
       }
 
       if (message.role === 'assistant' && message.tool_calls?.length) {
-        const preservedContent = message.tool_calls
-          .map((toolCall) => this.preservedContent.get(toolCall.id))
-          .find((content) => content !== undefined);
+        const preservedContent = this.preservedContent.get(message.tool_calls);
 
         if (preservedContent) {
           convertedMessages.push({
@@ -171,7 +170,10 @@ class MiniMaxAnthropicLLM extends BaseLLM<MiniMaxAnthropicConfig> {
     };
   }
 
-  private rememberContent(content: ContentBlock[]): void {
+  private rememberContent(
+    content: ContentBlock[],
+    toolCalls: Iterable<ToolCall>,
+  ): void {
     const requestContent = content.flatMap<ContentBlockParam>((block) => {
       if (block.type === 'text') {
         return [{ type: 'text', text: block.text }];
@@ -204,21 +206,7 @@ class MiniMaxAnthropicLLM extends BaseLLM<MiniMaxAnthropicConfig> {
 
       return [];
     });
-    const toolCallIds = requestContent
-      .filter((block) => block.type === 'tool_use')
-      .map((block) => block.id);
-
-    toolCallIds.forEach((id) => this.preservedContent.set(id, requestContent));
-
-    while (this.preservedContent.size > 100) {
-      const oldestKey = this.preservedContent.keys().next().value;
-
-      if (!oldestKey) {
-        break;
-      }
-
-      this.preservedContent.delete(oldestKey);
-    }
+    this.preservedContent.remember(toolCalls, requestContent);
   }
 
   async generateText(input: GenerateTextInput): Promise<GenerateTextOutput> {
@@ -226,8 +214,6 @@ class MiniMaxAnthropicLLM extends BaseLLM<MiniMaxAnthropicConfig> {
       ...this.createParams(input),
       stream: false,
     });
-
-    this.rememberContent(response.content);
 
     const content = response.content
       .filter((block) => block.type === 'text')
@@ -240,6 +226,8 @@ class MiniMaxAnthropicLLM extends BaseLLM<MiniMaxAnthropicConfig> {
         name: block.name,
         arguments: toArguments(block.input),
       }));
+
+    this.rememberContent(response.content, toolCalls);
 
     return {
       content,
@@ -258,7 +246,7 @@ class MiniMaxAnthropicLLM extends BaseLLM<MiniMaxAnthropicConfig> {
     );
     const toolCalls = new Map<number, StreamingToolCall>();
     let finishReason: string | null = null;
-    let doneEmitted = false;
+    const emittedCalls = new Set<ToolCall>();
 
     for await (const event of stream as AsyncIterable<RawMessageStreamEvent>) {
       if (
@@ -272,16 +260,13 @@ class MiniMaxAnthropicLLM extends BaseLLM<MiniMaxAnthropicConfig> {
         };
 
         toolCalls.set(event.index, toolCall);
-        yield {
-          contentChunk: '',
-          toolCallChunk: [
-            {
-              id: toolCall.id,
-              name: toolCall.name,
-              arguments: toArguments(event.content_block.input),
-            },
-          ],
+        const emitted = {
+          id: toolCall.id,
+          name: toolCall.name,
+          arguments: toArguments(event.content_block.input),
         };
+        emittedCalls.add(emitted);
+        yield { contentChunk: '', toolCallChunk: [emitted] };
       } else if (
         event.type === 'content_block_delta' &&
         event.delta.type === 'text_delta'
@@ -303,43 +288,31 @@ class MiniMaxAnthropicLLM extends BaseLLM<MiniMaxAnthropicConfig> {
         toolCall.argumentsJson += event.delta.partial_json;
 
         try {
-          yield {
-            contentChunk: '',
-            toolCallChunk: [
-              {
-                id: toolCall.id,
-                name: toolCall.name,
-                arguments: toArguments(parse(toolCall.argumentsJson)),
-              },
-            ],
+          const emitted = {
+            id: toolCall.id,
+            name: toolCall.name,
+            arguments: toArguments(parse(toolCall.argumentsJson)),
           };
+          emittedCalls.add(emitted);
+          yield { contentChunk: '', toolCallChunk: [emitted] };
         } catch {
           continue;
         }
       } else if (event.type === 'message_delta') {
         finishReason = event.delta.stop_reason;
-        doneEmitted = finishReason !== null;
-        yield {
-          contentChunk: '',
-          toolCallChunk: [],
-          done: doneEmitted,
-          additionalInfo: {
-            finishReason,
-          },
-        };
-      } else if (event.type === 'message_stop' && !doneEmitted) {
-        yield {
-          contentChunk: '',
-          toolCallChunk: [],
-          done: true,
-          additionalInfo: {
-            finishReason,
-          },
-        };
       }
     }
 
-    this.rememberContent((await stream.finalMessage()).content);
+    const finalMessage = await stream.finalMessage();
+    this.rememberContent(finalMessage.content, emittedCalls);
+    yield {
+      contentChunk: '',
+      toolCallChunk: [],
+      done: true,
+      additionalInfo: {
+        finishReason: finalMessage.stop_reason ?? finishReason,
+      },
+    };
   }
 
   async generateObject<T>(input: GenerateObjectInput): Promise<T> {

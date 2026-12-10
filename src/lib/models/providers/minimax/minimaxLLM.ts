@@ -1,77 +1,77 @@
 import OpenAILLM from '../openai/openaiLLM';
-import {
+import type {
   GenerateTextInput,
   GenerateTextOutput,
   StreamTextOutput,
+  ToolCall,
 } from '../../types';
+import type { Message } from '@/lib/types';
+import ToolCallHistory from './toolCallHistory';
 
 class MiniMaxLLM extends OpenAILLM {
-  private preservedContent = new Map<string, string>();
+  private history = new ToolCallHistory<{
+    content: string;
+    reasoning: string;
+  }>();
 
-  private withPreservedContent(input: GenerateTextInput): GenerateTextInput {
-    return {
-      ...input,
-      messages: input.messages.map((message) => {
-        if (
-          message.role !== 'assistant' ||
-          message.content ||
-          !message.tool_calls?.length
-        ) {
-          return message;
-        }
-
-        const content = message.tool_calls
-          .map((toolCall) => this.preservedContent.get(toolCall.id))
-          .find((preservedContent) => preservedContent !== undefined);
-        return content ? { ...message, content } : message;
-      }),
-    };
+  protected responseInfo(finishReason: string | null, part: object) {
+    const info = super.responseInfo(finishReason, part);
+    return 'reasoning_content' in part &&
+      typeof part.reasoning_content === 'string'
+      ? { ...info, reasoningContent: part.reasoning_content }
+      : info;
   }
 
-  private rememberContent(toolCallIds: string[], content: string): void {
-    if (!content || toolCallIds.length === 0) {
-      return;
-    }
-
-    toolCallIds.forEach((id) => this.preservedContent.set(id, content));
-
-    while (this.preservedContent.size > 100) {
-      const oldestKey = this.preservedContent.keys().next().value;
-
-      if (!oldestKey) {
-        break;
-      }
-
-      this.preservedContent.delete(oldestKey);
-    }
+  convertToOpenAIMessages(messages: Message[]) {
+    return super.convertToOpenAIMessages(messages).map((wire, index) => {
+      const message = messages[index];
+      if (
+        wire.role !== 'assistant' ||
+        message.role !== 'assistant' ||
+        !message.tool_calls?.length
+      )
+        return wire;
+      const previous = this.history.get(message.tool_calls);
+      if (!previous) return wire;
+      return {
+        ...wire,
+        content: wire.content || previous.content,
+        ...(previous.reasoning && { reasoning_content: previous.reasoning }),
+      };
+    });
   }
 
   async generateText(input: GenerateTextInput): Promise<GenerateTextOutput> {
-    const response = await super.generateText(this.withPreservedContent(input));
-
-    this.rememberContent(
-      response.toolCalls.map((toolCall) => toolCall.id),
-      response.content,
-    );
-
-    return response;
+    const result = await super.generateText(input);
+    const { reasoningContent = '', ...additionalInfo } =
+      result.additionalInfo ?? {};
+    this.history.remember(result.toolCalls, {
+      content: result.content ?? '',
+      reasoning: reasoningContent,
+    });
+    return { ...result, additionalInfo };
   }
 
   async *streamText(
     input: GenerateTextInput,
   ): AsyncGenerator<StreamTextOutput> {
     let content = '';
-    const toolCallIds = new Set<string>();
-
-    for await (const chunk of super.streamText(
-      this.withPreservedContent(input),
-    )) {
+    let reasoning = '';
+    const calls = new Set<ToolCall>();
+    let saved = false;
+    for await (const chunk of super.streamText(input)) {
       content += chunk.contentChunk;
-      chunk.toolCallChunk.forEach((toolCall) => toolCallIds.add(toolCall.id));
-      yield chunk;
+      const { reasoningContent = '', ...additionalInfo } =
+        chunk.additionalInfo ?? {};
+      reasoning += reasoningContent;
+      chunk.toolCallChunk.forEach((call) => calls.add(call));
+      if (chunk.done) {
+        this.history.remember(calls, { content, reasoning });
+        saved = true;
+      }
+      yield { ...chunk, additionalInfo };
     }
-
-    this.rememberContent([...toolCallIds], content);
+    if (!saved) this.history.remember(calls, { content, reasoning });
   }
 }
 

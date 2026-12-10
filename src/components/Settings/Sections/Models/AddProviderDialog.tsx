@@ -1,3 +1,4 @@
+import ProviderConnectionField from './ProviderConnectionField';
 import {
   Description,
   Dialog,
@@ -10,7 +11,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ConfigModelProvider,
   ModelProviderUISection,
-  StringUIConfigField,
   UIConfigField,
 } from '@/lib/config/types';
 import Select from '@/components/ui/Select';
@@ -170,20 +170,15 @@ const AddProvider = ({
                             {field.name}
                             {field.required && '*'}
                           </label>
-                          <input
+                          <ProviderConnectionField
+                            field={field}
                             value={config[field.key] ?? field.default ?? ''}
-                            onChange={(event) =>
+                            onChange={(value) =>
                               setConfig((prev) => ({
                                 ...prev,
-                                [field.key]: event.target.value,
+                                [field.key]: value,
                               }))
                             }
-                            className="w-full rounded-lg border border-light-200 dark:border-dark-200 bg-light-primary dark:bg-dark-primary px-4 py-3 pr-10 text-[13px] text-black/80 dark:text-white/80 placeholder:text-black/40 dark:placeholder:text-white/40 focus-visible:outline-none focus-visible:border-light-300 dark:focus-visible:border-dark-300 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                            placeholder={
-                              (field as StringUIConfigField).placeholder
-                            }
-                            type="text"
-                            required={field.required}
                           />
                         </div>
                       ))}
