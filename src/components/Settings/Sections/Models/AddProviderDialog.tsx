@@ -182,7 +182,9 @@ const AddProvider = ({
                             placeholder={
                               (field as StringUIConfigField).placeholder
                             }
-                            type="text"
+                            type={
+                              field.type === 'password' ? 'password' : 'text'
+                            }
                             required={field.required}
                           />
                         </div>
