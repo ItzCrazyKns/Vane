@@ -37,4 +37,5 @@ Thumbs.db
 # Db
 db.sqlite
 /searxng
-app.dockerfile
+
+certificates
