@@ -110,26 +110,26 @@ const AddModel = ({
                     <div className="flex flex-col space-y-4 flex-1">
                       <div className="flex flex-col items-start space-y-2">
                         <label className="text-xs text-black/70 dark:text-white/70">
-                          Model name*
+                          Display name*
                         </label>
                         <input
                           value={modelName}
                           onChange={(e) => setModelName(e.target.value)}
                           className="w-full rounded-lg border border-light-200 dark:border-dark-200 bg-light-primary dark:bg-dark-primary px-4 py-3 text-[13px] text-black/80 dark:text-white/80 placeholder:text-black/40 dark:placeholder:text-white/40 focus-visible:outline-none focus-visible:border-light-300 dark:focus-visible:border-dark-300 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                          placeholder="e.g., GPT-4"
+                          placeholder="e.g., GPT-4 (shown in the model picker)"
                           type="text"
                           required
                         />
                       </div>
                       <div className="flex flex-col items-start space-y-2">
                         <label className="text-xs text-black/70 dark:text-white/70">
-                          Model key*
+                          Model ID*
                         </label>
                         <input
                           value={modelKey}
                           onChange={(e) => setModelKey(e.target.value)}
                           className="w-full rounded-lg border border-light-200 dark:border-dark-200 bg-light-primary dark:bg-dark-primary px-4 py-3 text-[13px] text-black/80 dark:text-white/80 placeholder:text-black/40 dark:placeholder:text-white/40 focus-visible:outline-none focus-visible:border-light-300 dark:focus-visible:border-dark-300 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                          placeholder="e.g., gpt-4"
+                          placeholder="e.g., gpt-4 (sent to the provider as the model)"
                           type="text"
                           required
                         />
