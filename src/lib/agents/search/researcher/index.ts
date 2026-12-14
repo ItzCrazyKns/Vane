@@ -140,6 +140,9 @@ class Researcher {
 
             if (existingIndex !== -1) {
               finalToolCalls[existingIndex].arguments = tc.arguments;
+              if (tc.extraContent) {
+                finalToolCalls[existingIndex].extraContent = tc.extraContent;
+              }
             } else {
               finalToolCalls.push(tc);
             }
