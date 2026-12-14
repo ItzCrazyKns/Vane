@@ -23,7 +23,13 @@ const UpdateProvider = ({
   const [name, setName] = useState(modelProvider.name);
   const [loading, setLoading] = useState(false);
 
+  // Load the stored config when the dialog opens (and discard edits from a
+  // previous opening). Depending on fields re-ran this on every parent render,
+  // because Section builds a new fields array each time, which reset the form
+  // while the user was editing.
   useEffect(() => {
+    if (!open) return;
+
     const config: Record<string, any> = {
       name: modelProvider.name,
     };
@@ -34,7 +40,8 @@ const UpdateProvider = ({
     });
 
     setConfig(config);
-  }, [fields]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, modelProvider.id]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
