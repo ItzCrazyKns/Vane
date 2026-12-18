@@ -120,7 +120,12 @@ class UploadManager {
                     CanvasFactory
                 })
 
-                const pdfText = await parser.getText().then(res => res.text)
+                let pdfText: string;
+                try {
+                    pdfText = (await parser.getText()).text;
+                } finally {
+                    await parser.destroy();
+                }
 
                 const pdfSplittedText = splitText(pdfText, 512, 128)
                 const pdfEmbeddings = await this.embeddingModel.embedText(pdfSplittedText)
