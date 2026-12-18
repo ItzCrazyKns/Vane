@@ -120,11 +120,16 @@ class UploadManager {
                     CanvasFactory
                 })
 
-                let pdfText: string;
+                let pdfText: string | undefined;
                 try {
                     pdfText = (await parser.getText()).text;
                 } finally {
-                    await parser.destroy();
+                    try {
+                        await parser.destroy();
+                    } catch (cleanupError) {
+                        if (pdfText !== undefined) throw cleanupError;
+                        console.warn('Failed to destroy PDF parser after extraction failed', cleanupError);
+                    }
                 }
 
                 const pdfSplittedText = splitText(pdfText, 512, 128)
