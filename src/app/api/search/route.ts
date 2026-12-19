@@ -4,10 +4,17 @@ import SessionManager from '@/lib/session';
 import { ChatTurnMessage } from '@/lib/types';
 import { SearchSources } from '@/lib/agents/search/types';
 import APISearchAgent from '@/lib/agents/search/api';
+import {
+  fetchJobSources,
+  jobSearch,
+  JobSourceError,
+} from '@/lib/agents/search/tensorustJobs';
+import type { Chunk } from '@/lib/types';
 
 interface ChatRequestBody {
   optimizationMode: 'speed' | 'balanced' | 'quality';
-  sources: SearchSources[];
+  sources: (SearchSources | 'tensorust-jobs')[];
+  jobs?: unknown;
   chatModel: ModelWithProvider;
   embeddingModel: ModelWithProvider;
   query: string;
@@ -20,9 +27,28 @@ export const POST = async (req: Request) => {
   try {
     const body: ChatRequestBody = await req.json();
 
-    if (!body.sources || !body.query) {
+    if (!Array.isArray(body.sources) || !body.query) {
       return Response.json(
         { message: 'Missing sources or query' },
+        { status: 400 },
+      );
+    }
+
+    const sources = body.sources.filter(
+      (source) => source !== 'tensorust-jobs',
+    );
+    const useJobs = sources.length !== body.sources.length;
+    const jobs = jobSearch.safeParse(body.jobs);
+    if (
+      useJobs
+        ? body.sources.length !== 1 || !jobs.success
+        : body.jobs !== undefined
+    ) {
+      return Response.json(
+        {
+          message:
+            'Use tensorust-jobs alone with jobs.keywords and jobs.location (1–100 characters each).',
+        },
         { status: 400 },
       );
     }
@@ -47,24 +73,51 @@ export const POST = async (req: Request) => {
         : { role: 'assistant', content: msg[1] };
     });
 
+    let listings: Chunk[] | undefined;
+    if (useJobs && jobs.success) {
+      try {
+        listings = await fetchJobSources(jobs.data);
+      } catch (error) {
+        // Avoid logging queries, upstream content or raw validation errors.
+        const reason =
+          error instanceof JobSourceError
+            ? error.message
+            : error instanceof Error
+              ? error.name
+              : 'unknown failure';
+        console.warn('Tensorust job search failed:', reason);
+        return Response.json(
+          {
+            message:
+              'No usable public job sample. Try again later or change the search.',
+          },
+          { status: 502 },
+        );
+      }
+    }
+
     const session = SessionManager.createSession();
 
     const agent = new APISearchAgent();
 
-    agent.searchAsync(session, {
-      chatHistory: history,
-      config: {
-        embedding: embeddings,
-        llm: llm,
-        sources: body.sources,
-        mode: body.optimizationMode,
-        fileIds: [],
-        systemInstructions: body.systemInstructions || '',
+    agent.searchAsync(
+      session,
+      {
+        chatHistory: history,
+        config: {
+          embedding: embeddings,
+          llm: llm,
+          sources,
+          mode: body.optimizationMode,
+          fileIds: [],
+          systemInstructions: body.systemInstructions || '',
+        },
+        followUp: body.query,
+        chatId: crypto.randomUUID(),
+        messageId: crypto.randomUUID(),
       },
-      followUp: body.query,
-      chatId: crypto.randomUUID(),
-      messageId: crypto.randomUUID(),
-    });
+      listings,
+    );
 
     if (!body.stream) {
       return new Promise(
