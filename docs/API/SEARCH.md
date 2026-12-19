@@ -224,5 +224,6 @@ Clients should process each line as a separate JSON object. The different messag
 
 If an error occurs during the search process, the API will return an appropriate error message with an HTTP status code.
 
-- **400**: If the request is malformed or missing required fields (e.g., no `sources` or `query`).
+- **400**: Missing `sources` or `query`, invalid `jobs` parameters, or mixing `tensorust-jobs` with other sources.
 - **500**: If an internal server error occurs during the search.
+- **502**: No reliable public job sample (including no matches, timeouts, denials or malformed responses). Retain the previous snapshot.

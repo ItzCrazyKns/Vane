@@ -4,7 +4,11 @@ import SessionManager from '@/lib/session';
 import { ChatTurnMessage } from '@/lib/types';
 import { SearchSources } from '@/lib/agents/search/types';
 import APISearchAgent from '@/lib/agents/search/api';
-import { fetchJobSources, jobSearch } from '@/lib/agents/search/tensorustJobs';
+import {
+  fetchJobSources,
+  jobSearch,
+  JobSourceError,
+} from '@/lib/agents/search/tensorustJobs';
 import type { Chunk } from '@/lib/types';
 
 interface ChatRequestBody {
@@ -73,7 +77,15 @@ export const POST = async (req: Request) => {
     if (useJobs && jobs.success) {
       try {
         listings = await fetchJobSources(jobs.data);
-      } catch {
+      } catch (error) {
+        // Avoid logging queries, upstream content or raw validation errors.
+        const reason =
+          error instanceof JobSourceError
+            ? error.message
+            : error instanceof Error
+              ? error.name
+              : 'unknown failure';
+        console.warn('Tensorust job search failed:', reason);
         return Response.json(
           {
             message:
