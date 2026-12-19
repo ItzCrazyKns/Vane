@@ -100,6 +100,7 @@ The API accepts a JSON object in the request body, where you define the enabled 
 - **`sources`** (array, required): Which search sources to enable. Available values:
 
   - `web`, `academic`, `discussions`.
+  - `tensorust-jobs` (API only, use alone). Supply `jobs` as described below.
 
 - **`optimizationMode`** (string, optional): Specifies the optimization mode to control the balance between performance and quality. Available modes:
 
@@ -121,6 +122,43 @@ The API accepts a JSON object in the request body, where you define the enabled 
   ```
 
 - **`stream`** (boolean, optional): When set to `true`, enables streaming responses. Default is `false`.
+
+### Recurring job searches
+
+For a scheduled digest, keep the two model settings from the request above
+and use these fields in place of the example sources and query:
+
+```json
+{
+  "sources": ["tensorust-jobs"],
+  "jobs": { "keywords": "data analyst", "location": "Berlin" },
+  "query": "Group the sampled jobs by employer and cite each listing. Report only published salary figures."
+}
+```
+
+On each POST, Vane sends only those two search fields (1–100 characters
+each), public/free mode flags and the Vane channel to Tensorust. No account
+or cookies are needed. The writer receives up to ten public LinkedIn
+listings along with your usual prompt and history. The search classifier,
+web researcher and widgets are skipped. Your configured models' normal
+costs still apply.
+
+For example, save the complete request as `jobs.json` and run this command
+daily from your own scheduler. Vane does not start a schedule.
+
+```sh
+curl -fsS -H 'Content-Type: application/json' --data-binary @jobs.json http://localhost:3000/api/search |
+  jq -c '.sources[].metadata | {jobId, asOf, title, companyName, location, salary, postedDate, url}'
+```
+
+Use `jobId` to suppress repeat notifications across runs. A missing ID on
+a later run does not imply a closed job. Empty pay or date fields mean
+unknown. If no reliable public sample is available (including access
+denial, timeout or no matches), the API returns HTTP 502 before streaming.
+Keep the previous snapshot and try again later. For side-by-side market
+comparison, [open the same search in Tensorust](https://tools.tensorust.com/linkedin-jobs?channel=vane#keywords=data+analyst&location=Berlin).
+Comparison requires a separate seven-day pass ($4.99); Vane neither needs
+nor purchases one.
 
 ### Response
 
