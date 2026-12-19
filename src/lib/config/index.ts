@@ -113,6 +113,27 @@ class ConfigManager {
         scope: 'server',
         env: 'SEARXNG_API_URL',
       },
+      {
+        name: 'Web Search Backend',
+        key: 'webSearchBackend',
+        type: 'select',
+        options: [
+          {
+            name: 'SearXNG',
+            value: 'searxng',
+          },
+          {
+            name: 'Parallel Search MCP (no API key)',
+            value: 'parallel',
+          },
+        ],
+        required: false,
+        description:
+          'Backend used for general web searches. Parallel sends search queries to mcp.parallel.ai. Academic, discussion, image and video searches always use SearXNG.',
+        default: 'searxng',
+        scope: 'server',
+        env: 'WEB_SEARCH_BACKEND',
+      },
     ],
   };
 

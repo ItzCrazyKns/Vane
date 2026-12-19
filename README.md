@@ -93,6 +93,15 @@ docker run -d -p 3000:3000 -e SEARXNG_API_URL=http://your-searxng-url:8080 -v va
 
 Replace `http://your-searxng-url:8080` with your actual SearxNG URL. Then configure your AI provider settings in the setup screen at http://localhost:3000.
 
+#### Optional: Parallel Web Search (No API Key)
+
+Vane can send general web searches to [Parallel's hosted MCP server](https://docs.parallel.ai/integrations/mcp/quickstart) instead of SearXNG. No API key or account is needed. SearXNG stays the default.
+
+- In the app, open **Settings > Search** and set **Web Search Backend** to **Parallel Search MCP (no API key)**.
+- Or set `WEB_SEARCH_BACKEND=parallel` before the first start (like `SEARXNG_API_URL`, it only fills an empty setting).
+
+Only the search queries the model writes for web searches are sent to `https://mcp.parallel.ai/mcp`. Academic, discussion, image, video and Discover searches still use SearXNG. If a Parallel search fails and a SearXNG URL is set, Vane falls back to SearXNG for that query.
+
 #### Advanced Setup (Building from Source)
 
 If you prefer to build from source or need more control:
