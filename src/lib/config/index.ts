@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'fs';
 import { Config, ConfigModelProvider, UIConfigSections } from './types';
-import { hashObj } from '../utils/hash';
+import { hashProviderConfig } from '../utils/hash';
 import { getModelProvidersUIConfigSection } from '../models/providers';
 
 class ConfigManager {
@@ -210,12 +210,16 @@ class ConfigManager {
       });
 
       if (configured) {
-        const hash = hashObj(newProvider.config);
+        const hash = hashProviderConfig(newProvider.config);
         newProvider.hash = hash;
         delete newProvider.required;
 
+        /* Saved providers may carry a hash computed before empty fields were
+           normalized, so also compare against a hash of their current config. */
         const exists = this.currentConfig.modelProviders.find(
-          (p) => p.hash === hash,
+          (p) =>
+            p.hash === hash ||
+            (p.config != null && hashProviderConfig(p.config) === hash),
         );
 
         if (!exists) {
@@ -279,7 +283,7 @@ class ConfigManager {
       config,
       chatModels: [],
       embeddingModels: [],
-      hash: hashObj(config),
+      hash: hashProviderConfig(config),
     };
 
     this.currentConfig.modelProviders.push(newModelProvider);
