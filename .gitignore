@@ -39,3 +39,7 @@ db.sqlite
 /searxng
 
 certificates
+
+# Local CodeGraph indexes
+/.codegraph/
+/.codegraph-*/
