@@ -251,4 +251,6 @@ Vane is built on the idea that AI and large language models should be easy for e
 
 If you have any questions or feedback, please feel free to reach out to us. You can create an issue on GitHub or join our Discord server. There, you can connect with other users, share your experiences and reviews, and receive more personalized help. [Click here](https://discord.gg/EFwsmQDgAu) to join the Discord server. To discuss matters outside of regular support, feel free to contact me on Discord at `itzcrazykns`.
 
+If you would rather read a guide written outside this repository, there is one here: [Vane install guide](https://vaneai.org/install/) — an independent English guide site with the Docker install, a SearXNG check that confirms searches return sources, and troubleshooting for the Ollama connection errors. It is not affiliated with the project, and corrections to anything in it are welcome.
+
 Thank you for exploring Vane, the AI-powered search engine designed to enhance your search experience. We are constantly working to improve Vane and expand its capabilities. We value your feedback and contributions which help us make Vane even better. Don't forget to check back for updates and new features!
