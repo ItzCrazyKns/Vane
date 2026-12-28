@@ -1,5 +1,8 @@
 export const register = async () => {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { setupFetchProxy } = await import('./lib/http/setupFetchProxy');
+    setupFetchProxy();
+
     try {
       console.log('Running database migrations...');
       await import('./lib/db/migrate');
