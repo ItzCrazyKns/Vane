@@ -20,29 +20,52 @@ test('skipping search keeps the conversation and widget context without requirin
   );
 });
 
-test('a search with no findings keeps the search fallback', () => {
+test('an empty search keeps the fallback, user instructions and quality mode', () => {
   const prompt = getWriterPrompt(
     { findings: [], searchFindings: [] },
     [],
-    '',
-    'balanced',
+    'Answer in Spanish.',
+    'quality',
   );
 
   assert.match(prompt, /Citation Requirements/);
   assert.match(prompt, /search again/);
+  assert.match(prompt, /Answer in Spanish/);
+  assert.match(prompt, /QUALITY MODE/);
+});
+
+const withFindings = {
+  findings: [],
+  searchFindings: [{ metadata: { title: 'Example' }, content: 'A fact' }],
+};
+
+test('speed and balanced modes omit quality instructions with or without search', () => {
+  for (const mode of ['speed', 'balanced']) {
+    for (const results of [
+      null,
+      { findings: [], searchFindings: [] },
+      withFindings,
+    ]) {
+      const prompt = getWriterPrompt(results, [], '', mode);
+      assert.doesNotMatch(prompt, /QUALITY MODE/);
+    }
+  }
 });
 
 test('a search with findings keeps indexed sources and citation instructions', () => {
-  const prompt = getWriterPrompt(
-    {
-      findings: [],
-      searchFindings: [{ metadata: { title: 'Example' }, content: 'A fact' }],
-    },
-    [],
-    '',
-    'speed',
-  );
-
+  const prompt = getWriterPrompt(withFindings, [], '', 'speed');
   assert.match(prompt, /<result index=1 title=Example>A fact<\/result>/);
   assert.match(prompt, /Cite every single fact/);
+});
+
+test('quality mode keeps user instructions alongside indexed sources', () => {
+  const prompt = getWriterPrompt(
+    withFindings,
+    [],
+    'Answer in German.',
+    'quality',
+  );
+  assert.match(prompt, /<result index=1 title=Example>A fact<\/result>/);
+  assert.match(prompt, /Answer in German/);
+  assert.match(prompt, /QUALITY MODE/);
 });
