@@ -19,9 +19,10 @@ class SessionManager {
   constructor(id?: string) {
     this.id = id ?? crypto.randomUUID();
 
-    setTimeout(() => {
+    const ttl = setTimeout(() => {
       SessionManager.sessions.delete(this.id);
     }, this.TTL_MS);
+    ttl.unref?.();
   }
 
   static getSession(id: string): SessionManager | undefined {
@@ -44,6 +45,20 @@ class SessionManager {
 
   emit(event: string, data: any) {
     this.emitter.emit(event, data);
+
+    // Block creation and block updates are not kept in the replay log: every
+    // updateBlock patch carries the block's full accumulated value, so keeping
+    // each one retains a quadratic amount of data per answer (#1199). The
+    // current state of every block is already in `blocks`, and subscribe()
+    // replays it from there. Other events (researchComplete, searchResults,
+    // response chunks, end, error) are kept so late subscribers still see them.
+    if (
+      event === 'data' &&
+      (data?.type === 'block' || data?.type === 'updateBlock')
+    ) {
+      return;
+    }
+
     this.events.push({ event, data });
   }
 
@@ -88,6 +103,13 @@ class SessionManager {
     this.emitter.on('data', dataHandler);
     this.emitter.on('end', endHandler);
     this.emitter.on('error', errorHandler);
+
+    // Replay the current state of each block instead of every block event
+    // and update patch. Clients replace a block they already have when they
+    // receive it again as a `block` event, so this yields the same state.
+    this.blocks.forEach((block) => {
+      listener('data', { type: 'block', block: structuredClone(block) });
+    });
 
     for (let i = 0; i < currentEventsLength; i++) {
       const { event, data } = this.events[i];
