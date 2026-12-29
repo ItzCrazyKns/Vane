@@ -8,6 +8,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "next lint",
+    "test:ollama": "tsc -p tests/tsconfig.json && node --test dist/tests/ollamaEmbedding.test.js",
     "format:write": "prettier . --write"
   },
   "dependencies": {

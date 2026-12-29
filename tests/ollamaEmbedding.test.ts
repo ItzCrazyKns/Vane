@@ -50,6 +50,32 @@ test('text and chunk calls share a limit across models at the same Ollama URL', 
   results.forEach((result, i) => assert.deepEqual(result, [[i], [i + 1]]));
 });
 
+test('equivalent host spellings share the SDK endpoint limit', async () => {
+  const { provider, peak } = trackConcurrency();
+  const hosts = [
+    'http://LOCALHOST:11434',
+    'http://localhost:11434/',
+    'localhost:11434',
+    'localhost',
+    undefined,
+  ];
+
+  await Promise.all(hosts.map((host) => provider('a', host).embedText(['1'])));
+  assert.equal(peak(), 4);
+});
+
+test('implicit Ollama and explicit HTTP ports stay independent', async () => {
+  const { provider, peak } = trackConcurrency();
+  const a = provider('a', 'localhost');
+  const b = provider('b', 'http://localhost');
+
+  await Promise.all([
+    ...Array.from({ length: 4 }, () => a.embedText(['1'])),
+    b.embedText(['2']),
+  ]);
+  assert.equal(peak(), 5);
+});
+
 test('failed calls release slots and other Ollama servers run independently', async () => {
   const { provider, peak } = trackConcurrency();
   const a = provider('a');

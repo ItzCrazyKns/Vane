@@ -12,23 +12,30 @@ type OllamaConfig = {
 const maxConcurrentEmbeds = 4;
 const embedLimits = new Map<string, Semaphore>();
 
+// Use the SDK's resolved host, including its port rules for scheme-less URLs.
+class EmbeddingClient extends Ollama {
+  get endpoint() {
+    return this.config.host;
+  }
+}
+
 class OllamaEmbedding extends BaseEmbedding<OllamaConfig> {
-  ollamaClient: Ollama;
-  private readonly endpoint: string;
+  ollamaClient: EmbeddingClient;
 
   constructor(protected config: OllamaConfig) {
     super(config);
 
-    const host = config.baseURL || 'http://localhost:11434';
-    this.endpoint = host.replace(/\/$/, '');
-    this.ollamaClient = new Ollama({ host });
+    this.ollamaClient = new EmbeddingClient({
+      host: config.baseURL || 'http://localhost:11434',
+    });
   }
 
   async embedText(texts: string[]): Promise<number[][]> {
-    let limit = embedLimits.get(this.endpoint);
+    const { endpoint } = this.ollamaClient;
+    let limit = embedLimits.get(endpoint);
     if (!limit) {
       limit = new Semaphore(maxConcurrentEmbeds);
-      embedLimits.set(this.endpoint, limit);
+      embedLimits.set(endpoint, limit);
     }
 
     const [, release] = await limit.acquire();
@@ -41,7 +48,7 @@ class OllamaEmbedding extends BaseEmbedding<OllamaConfig> {
     } finally {
       release();
       if (limit.getValue() === maxConcurrentEmbeds) {
-        embedLimits.delete(this.endpoint);
+        embedLimits.delete(endpoint);
       }
     }
   }

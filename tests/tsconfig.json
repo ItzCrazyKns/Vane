@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noEmit": false,
+    "incremental": false,
+    "outDir": "../dist",
+    "rootDir": ".."
+  },
+  "include": ["ollamaEmbedding.test.ts"]
+}
