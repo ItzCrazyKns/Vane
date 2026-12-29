@@ -1,3 +1,4 @@
+import { Semaphore } from 'async-mutex';
 import { Ollama } from 'ollama';
 import BaseEmbedding from '../../base/embedding';
 import { Chunk } from '@/lib/types';
@@ -7,33 +8,46 @@ type OllamaConfig = {
   baseURL?: string;
 };
 
+// Searches load separate model instances, but share the same Ollama server.
+const maxConcurrentEmbeds = 4;
+const embedLimits = new Map<string, Semaphore>();
+
 class OllamaEmbedding extends BaseEmbedding<OllamaConfig> {
   ollamaClient: Ollama;
+  private readonly endpoint: string;
 
   constructor(protected config: OllamaConfig) {
     super(config);
 
-    this.ollamaClient = new Ollama({
-      host: this.config.baseURL || 'http://localhost:11434',
-    });
+    const host = config.baseURL || 'http://localhost:11434';
+    this.endpoint = host.replace(/\/$/, '');
+    this.ollamaClient = new Ollama({ host });
   }
 
   async embedText(texts: string[]): Promise<number[][]> {
-    const response = await this.ollamaClient.embed({
-      input: texts,
-      model: this.config.model,
-    });
+    let limit = embedLimits.get(this.endpoint);
+    if (!limit) {
+      limit = new Semaphore(maxConcurrentEmbeds);
+      embedLimits.set(this.endpoint, limit);
+    }
 
-    return response.embeddings;
+    const [, release] = await limit.acquire();
+    try {
+      const response = await this.ollamaClient.embed({
+        input: texts,
+        model: this.config.model,
+      });
+      return response.embeddings;
+    } finally {
+      release();
+      if (limit.getValue() === maxConcurrentEmbeds) {
+        embedLimits.delete(this.endpoint);
+      }
+    }
   }
 
   async embedChunks(chunks: Chunk[]): Promise<number[][]> {
-    const response = await this.ollamaClient.embed({
-      input: chunks.map((c) => c.content),
-      model: this.config.model,
-    });
-
-    return response.embeddings;
+    return this.embedText(chunks.map((c) => c.content));
   }
 }
 
