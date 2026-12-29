@@ -60,6 +60,7 @@ class OpenAILLM extends BaseLLM<OpenAIConfig> {
                   name: tc.name,
                   arguments: JSON.stringify(tc.arguments),
                 },
+                ...(tc.extraContent && { extra_content: tc.extraContent }),
               })),
             }),
         } as ChatCompletionAssistantMessageParam;
@@ -107,10 +108,12 @@ class OpenAILLM extends BaseLLM<OpenAIConfig> {
           response.choices[0].message.tool_calls
             ?.map((tc) => {
               if (tc.type === 'function') {
+                const extraContent = (tc as any).extra_content;
                 return {
                   name: tc.function.name,
                   id: tc.id,
                   arguments: JSON.parse(tc.function.arguments),
+                  ...(extraContent && { extraContent }),
                 };
               }
             })
@@ -168,17 +171,22 @@ class OpenAILLM extends BaseLLM<OpenAIConfig> {
           contentChunk: chunk.choices[0].delta.content || '',
           toolCallChunk:
             toolCalls?.map((tc) => {
+              const extraContent = (tc as any).extra_content;
               if (!recievedToolCalls[tc.index]) {
                 const call = {
                   name: tc.function?.name!,
                   id: tc.id!,
                   arguments: tc.function?.arguments || '',
+                  ...(extraContent && { extraContent }),
                 };
                 recievedToolCalls.push(call);
                 return { ...call, arguments: parse(call.arguments || '{}') };
               } else {
                 const existingCall = recievedToolCalls[tc.index];
                 existingCall.arguments += tc.function?.arguments || '';
+                if (extraContent) {
+                  (existingCall as any).extraContent = extraContent;
+                }
                 return {
                   ...existingCall,
                   arguments: parse(existingCall.arguments),

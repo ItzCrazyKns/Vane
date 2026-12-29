@@ -47,6 +47,12 @@ type ToolCall = {
   id: string;
   name: string;
   arguments: Record<string, any>;
+  /**
+   * Provider-specific data attached to the tool call that must be sent back
+   * unchanged with the assistant message (e.g. Gemini's
+   * `extra_content.google.thought_signature`).
+   */
+  extraContent?: Record<string, any>;
 };
 
 type GenerateTextInput = {
