@@ -40,6 +40,7 @@ const UpdateProvider = ({
     });
 
     setConfig(config);
+    setName(modelProvider.name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, modelProvider.id]);
 
