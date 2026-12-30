@@ -10,9 +10,10 @@ for (const scenario of ['JSON', 'SSE', 'HTTP error', 'timeout']) {
     const session = scenario !== 'JSON';
     const requests = [];
     t.mock.method(globalThis, 'fetch', async (_, init) => {
-      const { method, id } = init.body ? JSON.parse(init.body) : init;
+      const { method, id, params } = init.body ? JSON.parse(init.body) : init;
       requests.push({
         method,
+        params,
         headers: new Headers(init.headers),
         signal: init.signal,
       });
@@ -44,7 +45,8 @@ for (const scenario of ['JSON', 'SSE', 'HTTP error', 'timeout']) {
       });
     });
 
-    const search = searchParallel('test', { timeoutMs: 100 });
+    const query = 'how do solar eclipses happen?';
+    const search = searchParallel(query, { timeoutMs: 100 });
     if (scenario === 'HTTP error') await assert.rejects(search, /503/);
     else if (scenario === 'timeout') await assert.rejects(search, /timed out/);
     else assert.equal((await search).results[0].url, url);
@@ -55,6 +57,13 @@ for (const scenario of ['JSON', 'SSE', 'HTTP error', 'timeout']) {
       requests.map((r) => r.method),
       expected,
     );
+    assert.deepEqual(requests[2].params, {
+      name: 'web_search',
+      arguments: {
+        objective: `Find relevant web pages about: ${query}`,
+        search_queries: [query],
+      },
+    });
     for (const { headers } of requests.slice(1)) {
       assert.equal(headers.get('MCP-Protocol-Version'), version);
       assert.equal(headers.get('Mcp-Session-Id'), session ? 'test' : null);
