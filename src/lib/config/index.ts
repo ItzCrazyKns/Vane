@@ -113,6 +113,27 @@ class ConfigManager {
         scope: 'server',
         env: 'SEARXNG_API_URL',
       },
+      {
+        name: 'Web Search Backend',
+        key: 'webSearchBackend',
+        type: 'select',
+        options: [
+          {
+            name: 'SearXNG',
+            value: 'searxng',
+          },
+          {
+            name: 'Parallel Search MCP (no API key)',
+            value: 'parallel',
+          },
+        ],
+        required: false,
+        description:
+          'Backend used for general web searches. Parallel sends search queries to mcp.parallel.ai. Academic, discussion, image, video and Discover searches always use SearXNG.',
+        default: 'searxng',
+        scope: 'server',
+        env: 'WEB_SEARCH_BACKEND',
+      },
     ],
   };
 
@@ -231,6 +252,11 @@ class ConfigManager {
       if (f.env && !this.currentConfig.search[f.key]) {
         this.currentConfig.search[f.key] =
           process.env[f.env] ?? f.default ?? '';
+      }
+      const value = this.currentConfig.search[f.key];
+      if (f.type === 'select' && !f.options.some((o) => o.value === value)) {
+        console.warn(`Invalid ${f.env}. Using ${f.default}.`);
+        this.currentConfig.search[f.key] = f.default;
       }
     });
 

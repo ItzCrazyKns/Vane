@@ -13,3 +13,8 @@ export const getConfiguredModelProviderById = (
 
 export const getSearxngURL = () =>
   configManager.getConfig('search.searxngURL', '');
+
+export const getWebSearchBackend = (): 'searxng' | 'parallel' =>
+  configManager.getConfig('search.webSearchBackend', 'searxng') === 'parallel'
+    ? 'parallel'
+    : 'searxng';
