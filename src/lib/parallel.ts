@@ -1,6 +1,9 @@
+import pkg from '../../package.json' with { type: 'json' };
+
 const PARALLEL_MCP_URL = 'https://mcp.parallel.ai/mcp';
 const MCP_PROTOCOL_VERSION = '2025-03-26';
-const USER_AGENT = 'Vane (+https://github.com/ItzCrazyKns/Vane)';
+const USER_AGENT = `Vane/${pkg.version} (+https://github.com/ItzCrazyKns/Vane)`;
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_RESULTS = 10;
 const MAX_CONTENT_CHARS = 2000;
 
@@ -34,19 +37,22 @@ const readRpcResponse = async (
 ): Promise<JsonRpcMessage> => {
   const contentType = res.headers.get('content-type') || '';
 
-  if (!contentType.includes('text/event-stream')) {
-    const body = await res.json();
-    const messages: JsonRpcMessage[] = Array.isArray(body) ? body : [body];
-    const match = messages.find((m) => m && m.id === id);
-    if (!match) throw new Error('Parallel MCP response had no matching id');
-    return match;
-  }
+  const isSSE = contentType.includes('text/event-stream');
+  const findResponse = (body: JsonRpcMessage | JsonRpcMessage[]) =>
+    (Array.isArray(body) ? body : [body]).find(
+      (m) =>
+        m?.jsonrpc === '2.0' &&
+        m.id === id &&
+        !('method' in m) &&
+        Object.hasOwn(m, 'result') !== Object.hasOwn(m, 'error'),
+    );
 
   if (!res.body) throw new Error('Parallel MCP returned an empty stream');
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let bytes = 0;
 
   const parseEvent = (event: string): JsonRpcMessage | undefined => {
     const data = event
@@ -58,8 +64,7 @@ const readRpcResponse = async (
     if (!data) return;
 
     try {
-      const msg = JSON.parse(data);
-      if (msg && msg.id === id) return msg;
+      return findResponse(JSON.parse(data));
     } catch {
       /* ignore non-JSON events such as keep-alives */
     }
@@ -68,8 +73,20 @@ const readRpcResponse = async (
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (value) buffer += decoder.decode(value, { stream: true });
+      if (value) {
+        bytes += value.byteLength;
+        if (bytes > MAX_RESPONSE_BYTES)
+          throw new Error('Parallel MCP response too large');
+        buffer += decoder.decode(value, { stream: true });
+      }
       if (done) buffer += decoder.decode();
+
+      if (!isSSE) {
+        if (!done) continue;
+        const match = findResponse(JSON.parse(buffer));
+        if (!match) throw new Error('Parallel MCP response had no matching id');
+        return match;
+      }
 
       let boundary = buffer.search(/\r?\n\r?\n/);
       while (boundary !== -1) {
@@ -93,31 +110,29 @@ const readRpcResponse = async (
 
 const postRpc = async (
   endpoint: string,
-  body: object,
+  body: { jsonrpc: '2.0'; method: string; id?: number; params?: object },
   signal: AbortSignal,
-  sessionId?: string,
+  headers: Record<string, string>,
 ) => {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Accept: 'application/json, text/event-stream',
-    'User-Agent': USER_AGENT,
-  };
-
-  if (sessionId) {
-    headers['Mcp-Session-Id'] = sessionId;
-    headers['MCP-Protocol-Version'] = MCP_PROTOCOL_VERSION;
-  }
-
   const res = await fetch(endpoint, {
     method: 'POST',
+    redirect: 'error',
     headers,
     body: JSON.stringify(body),
     signal,
   });
 
+  if (body.method === 'initialize') {
+    const sessionId = res.headers.get('Mcp-Session-Id');
+    if (sessionId) headers['Mcp-Session-Id'] = sessionId;
+  }
+
   if (!res.ok) {
     res.body?.cancel().catch(() => {});
-    throw new Error(`Parallel MCP error: ${res.status} ${res.statusText}`);
+    const retry = res.status === 429 && res.headers.get('Retry-After');
+    throw new Error(
+      `Parallel MCP error: ${res.status} ${res.statusText}${retry ? ` (Retry-After: ${retry})` : ''}`,
+    );
   }
 
   return res;
@@ -148,6 +163,14 @@ export const searchParallel = async (
   query: string,
   opts: ParallelSearchOptions = {},
 ) => {
+  if (!query.trim()) return { results: [], suggestions: [] as string[] };
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+    'User-Agent': USER_AGENT,
+    'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
+  };
   const endpoint = opts.endpoint ?? PARALLEL_MCP_URL;
   const controller = new AbortController();
   const timeoutId = setTimeout(
@@ -165,23 +188,29 @@ export const searchParallel = async (
         params: {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: {},
-          clientInfo: { name: 'vane', version: '1.0.0' },
+          clientInfo: { name: 'vane', version: pkg.version },
         },
       },
       controller.signal,
+      headers,
     );
 
-    const sessionId = initRes.headers.get('mcp-session-id') ?? undefined;
     const init = await readRpcResponse(initRes, 1);
     if (init.error) {
       throw new Error(`Parallel MCP initialize failed: ${init.error.message}`);
     }
 
+    const version = init.result?.protocolVersion;
+    if (![MCP_PROTOCOL_VERSION, '2025-06-18', '2025-11-25'].includes(version)) {
+      throw new Error('Unsupported Parallel MCP protocol version');
+    }
+    headers['MCP-Protocol-Version'] = version;
+
     const notifyRes = await postRpc(
       endpoint,
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       controller.signal,
-      sessionId,
+      headers,
     );
     notifyRes.body?.cancel().catch(() => {});
 
@@ -194,13 +223,13 @@ export const searchParallel = async (
         params: {
           name: 'web_search',
           arguments: {
-            objective: `Find relevant, reliable and up-to-date web pages with information about: ${query}`,
+            objective: `Find relevant web pages about: ${query}`,
             search_queries: [query],
           },
         },
       },
       controller.signal,
-      sessionId,
+      headers,
     );
 
     const call = await readRpcResponse(callRes, 2);
@@ -209,7 +238,10 @@ export const searchParallel = async (
     }
 
     const data = parseToolResult(call.result);
-    const rawResults: any[] = Array.isArray(data?.results) ? data.results : [];
+    if (!Array.isArray(data?.results)) {
+      throw new Error('Invalid Parallel web_search results');
+    }
+    const rawResults: any[] = data.results;
 
     const results: ParallelSearchResult[] = rawResults
       .filter((r) => r && typeof r.url === 'string')
@@ -226,12 +258,25 @@ export const searchParallel = async (
       });
 
     return { results, suggestions: [] as string[] };
-  } catch (err: any) {
-    if (err.name === 'AbortError') {
+  } catch (err) {
+    if (controller.signal.aborted) {
       throw new Error('Parallel search timed out');
     }
     throw err;
   } finally {
     clearTimeout(timeoutId);
+    if (headers['Mcp-Session-Id']) {
+      try {
+        const res = await fetch(endpoint, {
+          method: 'DELETE',
+          headers,
+          redirect: 'error',
+          signal: AbortSignal.timeout(1000),
+        });
+        res.body?.cancel().catch(() => {});
+      } catch {
+        // Cleanup must not replace the search result or error.
+      }
+    }
   }
 };

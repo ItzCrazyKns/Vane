@@ -16,7 +16,7 @@ export const searchWeb = async (query: string, opts?: SearxngSearchOptions) => {
   }
 
   try {
-    return await searchParallel(query);
+    return { ...(await searchParallel(query)), backend: 'parallel' as const };
   } catch (err) {
     if (!getSearxngURL()) throw err;
 

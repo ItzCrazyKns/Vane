@@ -100,7 +100,9 @@ Vane can send general web searches to [Parallel's hosted MCP server](https://doc
 - In the app, open **Settings > Search** and set **Web Search Backend** to **Parallel Search MCP (no API key)**.
 - Or set `WEB_SEARCH_BACKEND=parallel` before the first start (like `SEARXNG_API_URL`, it only fills an empty setting).
 
-Only the search queries the model writes for web searches are sent to `https://mcp.parallel.ai/mcp`. Academic, discussion, image, video and Discover searches still use SearXNG. If a Parallel search fails and a SearXNG URL is set, Vane falls back to SearXNG for that query.
+Vane sends each model-generated web query to `https://mcp.parallel.ai/mcp` both as a search term and inside a fixed search objective. Parallel sees the server's public IP address and Vane's User-Agent. Vane does not send the chat history or uploads.
+
+Anonymous searches have lower rate limits. If a search fails, including when rate limited, Vane retries that query through SearXNG if its URL is configured. Academic, discussion, image, video and Discover searches still use SearXNG. To switch back, select **SearXNG** in Settings.
 
 #### Advanced Setup (Building from Source)
 

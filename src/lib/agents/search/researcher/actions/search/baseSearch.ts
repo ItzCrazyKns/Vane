@@ -175,6 +175,7 @@ export const executeSearch = async (input: {
     let searchResultsEmitted = false;
 
     const searchResults: Chunk[] = [];
+    const parallelResults = new Set<Chunk>();
 
     const search = async (q: string) => {
       const res = await searchWeb(q, {
@@ -197,6 +198,9 @@ export const executeSearch = async (input: {
         };
       });
 
+      if ('backend' in res && res.backend === 'parallel') {
+        resultChunks.forEach((chunk) => parallelResults.add(chunk));
+      }
       searchResults.push(...resultChunks);
 
       if (!searchResultsEmitted) {
@@ -270,6 +274,13 @@ export const executeSearch = async (input: {
         ),
     });
 
+    const pickerResults = searchResults.map((result, index) => {
+      const snippet = parallelResults.has(result)
+        ? { ...result, content: result.content.slice(0, 500) }
+        : result;
+      return `<result indice=${index}>${JSON.stringify(snippet)}</result>`;
+    });
+
     const pickerResponse = await input.llm.generateObject<typeof pickerSchema>({
       schema: pickerSchema,
       messages: [
@@ -279,7 +290,7 @@ export const executeSearch = async (input: {
         },
         {
           role: 'user',
-          content: `<queries>${input.queries.join(', ')}</queries>\n<search_results>${searchResults.map((result, index) => `<result indice=${index}>${JSON.stringify(result)}</result>`).join('\n')}</search_results>`,
+          content: `<queries>${input.queries.join(', ')}</queries>\n<search_results>${pickerResults.join('\n')}</search_results>`,
         },
       ],
     });

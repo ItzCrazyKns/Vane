@@ -129,7 +129,7 @@ class ConfigManager {
         ],
         required: false,
         description:
-          'Backend used for general web searches. Parallel sends search queries to mcp.parallel.ai. Academic, discussion, image and video searches always use SearXNG.',
+          'Backend used for general web searches. Parallel sends search queries to mcp.parallel.ai. Academic, discussion, image, video and Discover searches always use SearXNG.',
         default: 'searxng',
         scope: 'server',
         env: 'WEB_SEARCH_BACKEND',
@@ -252,6 +252,11 @@ class ConfigManager {
       if (f.env && !this.currentConfig.search[f.key]) {
         this.currentConfig.search[f.key] =
           process.env[f.env] ?? f.default ?? '';
+      }
+      const value = this.currentConfig.search[f.key];
+      if (f.type === 'select' && !f.options.some((o) => o.value === value)) {
+        console.warn(`Invalid ${f.env}. Using ${f.default}.`);
+        this.currentConfig.search[f.key] = f.default;
       }
     });
 
